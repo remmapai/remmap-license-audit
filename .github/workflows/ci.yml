@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+      - name: CLI smoke check
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m remmap_license_audit --version
+          python -m remmap_license_audit list-rules
+          python -m remmap_license_audit list-policies
+          python -m remmap_license_audit parse-expr "(MIT OR Apache-2.0) AND BSD-3-Clause"
+          python -m remmap_license_audit audit examples/sample.spdx.json --policy commercial-safe --fail-on error
+          python -m remmap_license_audit audit examples/ --format sarif --fail-on none --output license.sarif --write-notice NOTICE.tmp
+          python -c "import json; json.load(open('license.sarif'))"
+          rm -f license.sarif NOTICE.tmp
