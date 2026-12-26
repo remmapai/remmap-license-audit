@@ -1,0 +1,19 @@
+{
+  "name": "example-custom-policy",
+  "base": "commercial-safe",
+  "allow": [
+    "MPL-2.0"
+  ],
+  "deny": [
+    "SSPL-1.0",
+    "AGPL-3.0-only"
+  ],
+  "warn": [
+    "BUSL-1.1"
+  ],
+  "allow_exceptions": [
+    "LLVM-exception",
+    "Classpath-exception-2.0"
+  ],
+  "ignore_dev_dependencies": true
+}

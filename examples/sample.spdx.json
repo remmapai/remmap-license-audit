@@ -1,0 +1,48 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "demo-app",
+  "documentDescribes": [
+    "SPDXRef-Root"
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Root",
+      "name": "demo-app",
+      "versionInfo": "1.0.0",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2026 Example Org"
+    },
+    {
+      "SPDXID": "SPDXRef-Pkg1",
+      "name": "fast-json",
+      "versionInfo": "2.1.0",
+      "licenseConcluded": "(MIT OR Apache-2.0)",
+      "licenseDeclared": "(MIT OR Apache-2.0)",
+      "copyrightText": "Copyright (c) Fast JSON Contributors",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/fast-json@2.1.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Pkg2",
+      "name": "tiny-xml",
+      "versionInfo": "0.9.4",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/tiny-xml@0.9.4"
+        }
+      ]
+    }
+  ]
+}

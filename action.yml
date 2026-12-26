@@ -1,0 +1,43 @@
+name: "RemMap License Audit"
+description: "Offline OSS license compliance, SPDX expression evaluator, SBOM/lockfile policy engine, and deterministic NOTICE generator with SARIF output."
+author: "RemMap"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  path:
+    description: "SBOM, lockfile, manifest, or project directory to audit"
+    required: true
+  policy:
+    description: "Policy preset (permissive-only, commercial-safe, copyleft-review, oss-compatible) or path to custom JSON policy"
+    required: false
+    default: "commercial-safe"
+  fail-on:
+    description: "Minimum severity to fail CI: error, warning, info, never"
+    required: false
+    default: "error"
+  sarif-file:
+    description: "Optional path to write SARIF 2.1.0 report"
+    required: false
+    default: ""
+  write-notice:
+    description: "Optional path to write deterministic third-party NOTICE file"
+    required: false
+    default: ""
+  ignore-dev:
+    description: "Ignore dev/optional dependencies (true/false)"
+    required: false
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - name: Run remmap-license-audit
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_WRITE_NOTICE: ${{ inputs.write-notice }}
+        INPUT_IGNORE_DEV: ${{ inputs.ignore-dev }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/action-run.sh"
