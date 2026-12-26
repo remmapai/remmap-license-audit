@@ -24,6 +24,9 @@ class Component:
     copyright_text: str = ""
     homepage: str = ""
     supplier: str = ""
+    ref_id: str = ""
+    dependency_scope: str = ""
+    dependency_path: str = ""
 
     def effective_license(self) -> str:
         """Return the best available license expression for policy evaluation."""
@@ -49,6 +52,9 @@ class Component:
             "copyright_text": self.copyright_text,
             "homepage": self.homepage,
             "supplier": self.supplier,
+            "ref_id": self.ref_id,
+            "dependency_scope": self.dependency_scope,
+            "dependency_path": self.dependency_path,
         }
 
 
@@ -96,3 +102,6 @@ class AuditResult:
     policy_name: str
     project_license: str = ""
     baseline_suppressed: int = 0
+    vex: list[dict[str, Any]] = field(default_factory=list)
+    waivers_applied: int = 0
+    diff: dict[str, Any] | None = None

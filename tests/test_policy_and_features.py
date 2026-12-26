@@ -32,7 +32,7 @@ def _spdx_doc(packages: list[dict]) -> str:
 
 class TestPolicyEngineAndFeatures(unittest.TestCase):
     def test_rule_catalog_has_15_rules(self) -> None:
-        self.assertEqual(len(RULES), 15)
+        self.assertEqual(len(RULES), 19)
         for idx in range(1, 16):
             self.assertIn(f"LIC{idx:03d}", RULES)
 
@@ -309,7 +309,7 @@ class TestPolicyEngineAndFeatures(unittest.TestCase):
         self.assertEqual(sbom_data["findings"][0]["rule_id"], "LIC003")
 
         rules_resp = handle_request({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "list_rules", "arguments": {}}})
-        self.assertEqual(len(json.loads(rules_resp["result"]["content"][0]["text"])["rules"]), 15)
+        self.assertEqual(len(json.loads(rules_resp["result"]["content"][0]["text"])["rules"]), 19)
 
 
 if __name__ == "__main__":

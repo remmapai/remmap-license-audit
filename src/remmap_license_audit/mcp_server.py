@@ -72,7 +72,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "list_rules",
-        "description": "List all remmap-license-audit compliance rules (LIC001-LIC015).",
+        "description": "List all remmap-license-audit compliance rules (LIC001-LIC019).",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {

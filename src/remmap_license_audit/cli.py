@@ -21,6 +21,15 @@ from .mcp_server import run_stdio_server
 from .notice import generate_notice
 from .policy import get_builtin_policies, load_policy
 from .report import format_report
+from .waivers import (
+    apply_waivers,
+    diff_findings,
+    format_diff_text,
+    load_base_report,
+    load_waivers_file,
+    new_findings_from_diff,
+    parse_waivers,
+)
 from .rules import RULES
 from .spdx_data import lookup_license
 from .spdx_expr import SpdxParseError, extract_license_nodes, normalize_license_string, parse_spdx
@@ -58,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--fail-on", choices=["error", "warning", "info", "none", "never"], default="error")
     p_audit.add_argument("--project-license", default="", help="Override outbound project SPDX license for compatibility checks")
     p_audit.add_argument("--ignore-dev", action="store_true", help="Ignore development/optional dependencies")
+    p_audit.add_argument("--waivers", help="JSON file of policy waivers with 'expires' dates (YYYY-MM-DD)")
+    p_audit.add_argument("--diff", dest="diff_base", help="Compare findings against a previous JSON report (PR gate: exit status uses only new findings)")
 
     p_notice = sub.add_parser("notice", help="Generate deterministic third-party NOTICE attribution text")
     p_notice.add_argument("path", help="File or directory to extract third-party components from")
@@ -68,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_parse = sub.add_parser("parse-expr", help="Parse and inspect an SPDX license expression")
     p_parse.add_argument("expression", help="SPDX license expression string")
 
-    sub.add_parser("list-rules", help="List all compliance rules (LIC001-LIC015)")
+    sub.add_parser("list-rules", help="List all compliance rules (LIC001-LIC019)")
     sub.add_parser("list-policies", help="List built-in compliance policy presets")
     sub.add_parser("mcp", help="Run the offline MCP stdio server")
 
@@ -167,17 +178,43 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 2
             result.findings, result.baseline_suppressed = filter_baseline(result.findings, fps)
 
+        waivers = parse_waivers({"waivers": list(pol.waivers)}, pol.source_path or "<policy>")
+        if args.waivers:
+            try:
+                waivers.extend(load_waivers_file(Path(args.waivers)))
+            except (OSError, ValueError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+        if waivers:
+            result.findings, result.waivers_applied, waiver_notes = apply_waivers(result.findings, waivers)
+            result.findings = sorted(
+                result.findings + waiver_notes,
+                key=lambda f: ({"error": 0, "warning": 1, "info": 2}.get(f.severity, 9), f.target, f.rule_id, f.component.lower()),
+            )
+
+        gate_findings = list(result.findings)
+        if args.diff_base:
+            try:
+                base = load_base_report(Path(args.diff_base))
+            except (OSError, ValueError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            result.diff = diff_findings(result.findings, base)
+            gate_findings = new_findings_from_diff(result.findings, result.diff)
+
         if args.write_notice:
             notice_txt = generate_notice(result.components, ignore_dev=args.ignore_dev or pol.ignore_dev_dependencies)
             Path(args.write_notice).write_text(notice_txt, encoding="utf-8")
 
         report_txt = format_report(result, args.output_format)
+        if result.diff is not None and args.output_format != "json":
+            report_txt += format_diff_text(result.diff)
         if args.output:
             Path(args.output).write_text(report_txt, encoding="utf-8")
         else:
             sys.stdout.write(report_txt)
 
-        if _should_fail([f.severity for f in result.findings], args.fail_on):
+        if _should_fail([f.severity for f in gate_findings], args.fail_on):
             return 1
         return 0
 

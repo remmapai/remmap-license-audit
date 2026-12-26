@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 - 2026-12-26
+
+- Added SPDX 3.0 JSON-LD support (`@graph` packages, `simplelicensing_LicenseExpression`, listed/expanded licenses, and license/dependency relationships).
+- Added pure-stdlib parsers for `pnpm-lock.yaml` (v5-v9), `poetry.lock`, and `yarn.lock` (Classic v1 and Berry v2+).
+- Added source-file `SPDX-License-Identifier:` header scanning so vendored copyleft/AGPL sources are detected without a separate `LICENSE` file.
+- Nested vendored `LICENSE` files are now evaluated as third-party components, and manifest-style `license = "..."` lines inside them are recognized.
+- Added dependency-graph analysis: direct vs. transitive scope, dependency paths, and `LIC016` for transitive strong/network-copyleft propagation into incompatible parents.
+- Added CycloneDX VEX / `vulnerabilities` summaries (`LIC019`).
+- Added expiring policy waivers (`waivers` in policy JSON or `--waivers`) with `LIC018` for expired, undated, or invalid waivers.
+- Added `--diff <base_report.json>` PR-gate delta summaries (new / resolved / unchanged).
+- Added `LIC017` so unrecognized or unparsable explicit inputs are reported instead of silently passing.
+- Rule catalog now contains 19 rules (`LIC001`-`LIC019`).
+
 ## 0.1.0 - 2026-12-26
 
 - Initial release of `remmap-license-audit`.

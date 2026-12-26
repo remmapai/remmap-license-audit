@@ -53,6 +53,8 @@ class Policy:
     ignore_dev_dependencies: bool = False
     project_license: str = ""
     require_project_license: bool = True
+    waivers: list[dict[str, Any]] = field(default_factory=list)
+    source_path: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -169,6 +171,9 @@ def load_policy(spec: str = "commercial-safe") -> Policy:
         pol.project_license = str(data["project_license"] or "").strip()
     if "require_project_license" in data:
         pol.require_project_license = bool(data["require_project_license"])
+    if isinstance(data.get("waivers"), list):
+        pol.waivers = [w for w in data["waivers"] if isinstance(w, dict)]
+    pol.source_path = str(p)
 
     return pol
 

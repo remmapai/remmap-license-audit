@@ -1,4 +1,4 @@
-"""Rule catalog for remmap-license-audit (LIC001-LIC015)."""
+"""Rule catalog for remmap-license-audit (LIC001-LIC019)."""
 
 from __future__ import annotations
 
@@ -135,6 +135,38 @@ _RULE_LIST: tuple[Rule, ...] = (
         category="spdx",
         description="A WITH clause references an unrecognized SPDX exception identifier or an exception not permitted by policy.",
         remediation="Verify the exception ID against the SPDX Exceptions List or add it to policy allow_exceptions.",
+    ),
+    Rule(
+        id="LIC016",
+        title="Transitive strong-copyleft dependency propagates into an incompatible parent",
+        severity="error",
+        category="copyleft",
+        description="A transitive dependency under a strong or network copyleft license (GPL/AGPL) is pulled in through a dependency path whose parent or project license does not carry compatible obligations.",
+        remediation="Trace the reported dependency path, replace or isolate the copyleft transitive dependency, or confirm the outbound license and distribution model satisfy its source-disclosure obligations.",
+    ),
+    Rule(
+        id="LIC017",
+        title="Input not inspected (unrecognized or unparsable format)",
+        severity="warning",
+        category="coverage",
+        description="A file passed explicitly for auditing was not recognized as a supported SBOM, lockfile, manifest, license file, or source file with an SPDX header, or could not be parsed, so it was not inspected.",
+        remediation="Convert the input to a supported format (SPDX 2.x/3.0, CycloneDX, package-lock.json, pnpm-lock.yaml, poetry.lock, yarn.lock, Cargo.lock, go.mod, requirements.txt, pyproject.toml) or pass --input-format explicitly.",
+    ),
+    Rule(
+        id="LIC018",
+        title="Expired, undated, or invalid policy waiver",
+        severity="warning",
+        category="policy",
+        description="A policy waiver has passed its expires date, has no expires date, or has an invalid expires value, so it no longer suppresses findings.",
+        remediation="Re-review the waived component, then renew the waiver with a new expires date (YYYY-MM-DD) or remove it and remediate the finding.",
+    ),
+    Rule(
+        id="LIC019",
+        title="CycloneDX VEX vulnerability affecting a component",
+        severity="info",
+        category="vex",
+        description="The CycloneDX SBOM carries a vulnerability / VEX statement for a component; the analysis state is reported alongside license findings for review.",
+        remediation="Review the VEX analysis state and upgrade or mitigate affected components that are exploitable or still under investigation.",
     ),
 )
 

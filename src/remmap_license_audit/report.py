@@ -32,7 +32,15 @@ def format_text(result: AuditResult) -> str:
     )
     if result.baseline_suppressed:
         header += f", baseline_suppressed={result.baseline_suppressed}"
+    if result.waivers_applied:
+        header += f", waivers_applied={result.waivers_applied}"
     lines = [header]
+    if result.vex:
+        states = {}
+        for v in result.vex:
+            st = str(v.get("state") or "unspecified")
+            states[st] = states.get(st, 0) + 1
+        lines.append("  vex: " + ", ".join(f"{k}={v}" for k, v in sorted(states.items())))
     if result.project_license:
         lines.append(f"  project_license={result.project_license}")
     for fmeta in result.files:
@@ -64,6 +72,26 @@ def format_json(result: AuditResult) -> str:
     }
     if result.baseline_suppressed:
         payload["baseline_suppressed"] = result.baseline_suppressed
+    if result.waivers_applied:
+        payload["waivers_applied"] = result.waivers_applied
+    if result.vex:
+        states: dict[str, int] = {}
+        for v in result.vex:
+            st = str(v.get("state") or "unspecified")
+            states[st] = states.get(st, 0) + 1
+        payload["vex"] = {
+            "total": len(result.vex),
+            "by_state": dict(sorted(states.items())),
+            "vulnerabilities": [{k: v for k, v in item.items()} for item in result.vex],
+        }
+    scopes: dict[str, int] = {}
+    for c in result.components:
+        if c.dependency_scope:
+            scopes[c.dependency_scope] = scopes.get(c.dependency_scope, 0) + 1
+    if scopes:
+        payload["dependency_scopes"] = dict(sorted(scopes.items()))
+    if result.diff is not None:
+        payload["diff"] = result.diff
     return json.dumps(payload, indent=2) + "\n"
 
 

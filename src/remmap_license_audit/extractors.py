@@ -28,6 +28,11 @@ SUPPORTED_FORMATS = (
     "cargo-lock",
     "go-mod",
     "license-file",
+    "spdx3-jsonld",
+    "pnpm-lock",
+    "poetry-lock",
+    "yarn-lock",
+    "source-header",
 )
 
 _LICENSE_FILE_NAMES = {
@@ -238,11 +243,27 @@ def detect_format(path: Path, text: str) -> str | None:
     if name.endswith(".spdx"):
         return "spdx-tv"
     if name.endswith(".spdx.json"):
+        try:
+            probe = json.loads(text)
+        except json.JSONDecodeError:
+            probe = None
+        from .graph import is_spdx3
+
+        if probe is not None and is_spdx3(probe):
+            return "spdx3-jsonld"
         return "spdx-json"
     if name.endswith(".cdx.json"):
         return "cyclonedx-json"
     if name.endswith(".cdx.xml"):
         return "cyclonedx-xml"
+    if name in {"pnpm-lock.yaml", "pnpm-lock.yml"}:
+        return "pnpm-lock"
+    if name == "poetry.lock":
+        return "poetry-lock"
+    if name == "yarn.lock":
+        return "yarn-lock"
+    if name.endswith(".spdx.jsonld") or name.endswith(".spdx3.json"):
+        return "spdx3-jsonld"
 
     stripped = text.lstrip()
     if stripped.startswith("{"):
@@ -250,6 +271,10 @@ def detect_format(path: Path, text: str) -> str | None:
             data = json.loads(stripped)
         except json.JSONDecodeError:
             return None
+        from .graph import is_spdx3
+
+        if is_spdx3(data):
+            return "spdx3-jsonld"
         if isinstance(data, dict):
             if "spdxVersion" in data or "SPDXID" in data:
                 return "spdx-json"
@@ -264,6 +289,17 @@ def detect_format(path: Path, text: str) -> str | None:
             return "cyclonedx-xml"
     if "SPDXVersion:" in text[:800] and "PackageName:" in text:
         return "spdx-tv"
+    head = text[:4000]
+    if re.search(r"(?m)^lockfileVersion:", head) and re.search(r"(?m)^(packages|snapshots|importers):", text):
+        return "pnpm-lock"
+    if "[[package]]" in text and re.search(r"(?m)^\[metadata\]", text) and "lock-version" in text:
+        return "poetry-lock"
+    if head.lstrip().startswith("# yarn lockfile") or (
+        "__metadata:" in head and re.search(r"(?m)^\s+version:", text)
+    ):
+        return "yarn-lock"
+    if path.suffix.lower() in SOURCE_EXTENSIONS and SPDX_HEADER_RE.search(text[:65536]):
+        return "source-header"
     return None
 
 
@@ -306,6 +342,7 @@ def _extract_spdx_json(text: str, source: str) -> tuple[list[Component], str]:
                 copyright_text=_clean_copyright(str(pkg.get("copyrightText") or "")),
                 homepage=str(pkg.get("homepage") or ""),
                 supplier=str(pkg.get("supplier") or ""),
+                ref_id=str(pkg.get("SPDXID") or ""),
             )
         )
     return components, project_license
@@ -412,6 +449,7 @@ def _extract_cyclonedx_json(text: str, source: str) -> tuple[list[Component], st
                 is_root=True,
                 purl=str(meta_comp.get("purl") or ""),
                 copyright_text=_clean_copyright(str(meta_comp.get("copyright") or "")),
+                ref_id=str(meta_comp.get("bom-ref") or meta_comp.get("purl") or ""),
             )
         )
 
@@ -439,6 +477,7 @@ def _extract_cyclonedx_json(text: str, source: str) -> tuple[list[Component], st
                 purl=purl,
                 copyright_text=_clean_copyright(str(comp.get("copyright") or "")),
                 supplier=supplier,
+                ref_id=str(comp.get("bom-ref") or purl or ""),
             )
         )
     return components, project_license
@@ -773,8 +812,18 @@ def _extract_go_mod(text: str, source: str) -> tuple[list[Component], str]:
     return components, ""
 
 
+_MANIFEST_LICENSE_RE = re.compile(
+    r'''(?mi)^\s*(?:license|license-expression)\s*[:=]\s*["']?([A-Za-z0-9][A-Za-z0-9.+\-]*(?:\s+(?:AND|OR|WITH)\s+[A-Za-z0-9.+\-]+)*)'''
+)
+
+
 def _extract_license_file(text: str, source: str) -> tuple[list[Component], str]:
     detected = identify_license_text(text)
+    if not detected:
+        # Vendored LICENSE files sometimes carry a manifest-style 'license = "GPL-3.0-only"' line.
+        m = _MANIFEST_LICENSE_RE.search(text[:8192])
+        if m:
+            detected = m.group(1).strip()
     project_lic = detected
     comp = Component(
         name=Path(source).parent.name or "project",
@@ -821,6 +870,11 @@ def extract_text(text: str, source: str = "<input>", fmt: str = "auto") -> tuple
         "cargo-lock": _extract_cargo_lock,
         "go-mod": _extract_go_mod,
         "license-file": _extract_license_file,
+        "spdx3-jsonld": _extract_spdx3,
+        "pnpm-lock": _extract_pnpm,
+        "poetry-lock": _extract_poetry,
+        "yarn-lock": _extract_yarn,
+        "source-header": _extract_source_header,
     }
     handler = handlers.get(detected)
     if handler is None:
@@ -833,3 +887,76 @@ def extract_file(path: Path, fmt: str = "auto") -> tuple[str, list[Component], s
     """Read and extract components from a single file."""
     text = path.read_text(encoding="utf-8", errors="replace")
     return extract_text(text, str(path), fmt)
+
+
+SOURCE_EXTENSIONS = {
+    ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".go", ".rs", ".c", ".h",
+    ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".java", ".kt", ".kts", ".scala", ".sh", ".bash",
+    ".zsh", ".rb", ".php", ".cs", ".swift", ".m", ".mm", ".pl", ".pm", ".lua", ".r", ".sql",
+    ".dart", ".ex", ".exs", ".erl", ".hs", ".clj", ".vue", ".svelte",
+}
+
+SPDX_HEADER_RE = re.compile(r"SPDX-License-Identifier:[ \t]*([^\r\n]+)", re.IGNORECASE)
+
+
+def _clean_header_expr(raw: str) -> str:
+    expr = raw.strip()
+    # Drop trailing comment terminators and trailing comment text markers.
+    expr = re.sub(r"\s*(?:\*/|-->|\*\)|#\}|%>)\s*$", "", expr).strip()
+    expr = expr.strip(chr(39) + chr(34)).strip()
+    return expr
+
+
+def find_spdx_header(text: str) -> tuple[str, int] | None:
+    """Return (license expression, line number) of the first SPDX header, if any."""
+    for idx, line in enumerate(text[:65536].splitlines(), start=1):
+        m = SPDX_HEADER_RE.search(line)
+        if m:
+            expr = _clean_header_expr(m.group(1))
+            if expr:
+                return expr, idx
+    return None
+
+
+def _extract_source_header(text: str, source: str) -> tuple[list[Component], str]:
+    found = find_spdx_header(text)
+    if not found:
+        return [], ""
+    expr, line = found
+    return [
+        Component(
+            name=source.replace("\\", "/"),
+            version="",
+            ecosystem="source",
+            license_expr=expr,
+            declared_license=expr,
+            source_file=source,
+            line=line,
+            ref_id=source,
+        )
+    ], ""
+
+
+def _extract_spdx3(text: str, source: str) -> tuple[list[Component], str]:
+    from .graph import parse_spdx3
+
+    components, project_license, _edges = parse_spdx3(json.loads(text), source)
+    return components, project_license
+
+
+def _extract_pnpm(text: str, source: str) -> tuple[list[Component], str]:
+    from .lockfiles import parse_pnpm_lock
+
+    return parse_pnpm_lock(text, source)
+
+
+def _extract_poetry(text: str, source: str) -> tuple[list[Component], str]:
+    from .lockfiles import parse_poetry_lock
+
+    return parse_poetry_lock(text, source)
+
+
+def _extract_yarn(text: str, source: str) -> tuple[list[Component], str]:
+    from .lockfiles import parse_yarn_lock
+
+    return parse_yarn_lock(text, source)

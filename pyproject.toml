@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "remmap-license-audit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-dependency offline OSS license compliance, SPDX expression evaluator, SBOM/lockfile policy engine, and deterministic NOTICE generator."
 readme = "README.md"
 license = { text = "MIT" }
